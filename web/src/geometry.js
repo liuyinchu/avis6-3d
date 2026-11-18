@@ -32,17 +32,30 @@ export function createFabricator(){
   // Fine directional grain is synthesized in the browser; reference images are not used as textures.
   const grainData=new Uint8Array(256*128*4);let seed=17;
   const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  for(let y=0;y<128;y++){const stripe=120+rand()*24;for(let x=0;x<256;x++){const value=stripe+(rand()-.5)*18;const at=(y*256+x)*4;grainData[at]=grainData[at+1]=grainData[at+2]=value;grainData[at+3]=255;}}
-  const grain=new THREE.DataTexture(grainData,256,128);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(2,3);grain.needsUpdate=true;textures.add(grain);
+  for(let y=0;y<128;y++){const stripe=195+rand()*52;for(let x=0;x<256;x++){const value=stripe+(rand()-.5)*18;const at=(y*256+x)*4;grainData[at]=grainData[at+1]=grainData[at+2]=value;grainData[at+3]=255;}}
+  const grain=new THREE.DataTexture(grainData,256,128);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(2,3);
+  grain.generateMipmaps=true;grain.minFilter=THREE.LinearMipmapLinearFilter;grain.magFilter=THREE.LinearFilter;grain.needsUpdate=true;textures.add(grain);
+  const coatingBytes=new Uint8Array(128*128*4);
+  for(let i=0;i<coatingBytes.length;i+=4){
+    const shade=90+Math.round(118*rand());
+    coatingBytes[i]=coatingBytes[i+1]=coatingBytes[i+2]=shade;coatingBytes[i+3]=255;
+  }
+  const coating=new THREE.DataTexture(coatingBytes,128,128);
+  coating.wrapS=coating.wrapT=THREE.RepeatWrapping;coating.repeat.set(24,1);
+  coating.generateMipmaps=true;coating.minFilter=THREE.LinearMipmapLinearFilter;coating.magFilter=THREE.LinearFilter;
+  coating.needsUpdate=true;textures.add(coating);
   const specs={
-    aluminum:{color:0x9eabb5,metalness:.9,roughness:.34,anisotropy:.32},
+    machined:{color:0xb3b4ac,metalness:.82,roughness:.46,anisotropy:.43},
+    graphite:{color:0x363537,metalness:.17,roughness:.77,bumpMap:coating,bumpScale:.004},
+    edgeBand:{color:0x515054,metalness:.65,roughness:.34},
+    aluminum:{color:0xaeb8bf,metalness:.86,roughness:.39,anisotropy:.40},
     light:{color:0xbac5cb,metalness:.9,roughness:.29,anisotropy:.25},
-    steel:{color:0x8a9aa5,metalness:.96,roughness:.23},
+    steel:{color:0x798a95,metalness:.92,roughness:.28},
     dark:{color:0x465360,metalness:.8,roughness:.3},
     blue:{color:0x296f95,metalness:.74,roughness:.3},
-    spring:{color:0x167ca8,metalness:.7,roughness:.29,clearcoat:.25},
-    copper:{color:0xb36c3b,metalness:.95,roughness:.27},
-    green:{color:0x849c8b,metalness:.32,roughness:.3,clearcoat:.32},
+    spring:{color:0x117ba8,metalness:.43,roughness:.34,clearcoat:.26,clearcoatRoughness:.35},
+    copper:{color:0xd48b58,metalness:.92,roughness:.27},
+    green:{color:0x727a55,metalness:.12,roughness:.43,clearcoat:.26,clearcoatRoughness:.34},
     black:{color:0x202b31,metalness:.35,roughness:.45},
     rubber:{color:0x242c30,metalness:0,roughness:.85},
     silver:{color:0xe0e3e1,metalness:.95,roughness:.2}
@@ -51,7 +64,9 @@ export function createFabricator(){
     const id=part+':'+key;if(!materialCache.has(id)){
       const m=new THREE.MeshPhysicalMaterial(specs[key]||specs.aluminum);
       m.envMapIntensity=.9;
-      if(['aluminum','light','steel','spring'].includes(key)){m.bumpMap=grain;m.bumpScale=.0018;}
+      if(['aluminum','light','machined','steel'].includes(key)){
+        m.roughnessMap=grain;m.bumpMap=grain;m.bumpScale=.0016;
+      }
       materialCache.set(id,m);
     }return materialCache.get(id);
   }
@@ -67,22 +82,64 @@ export function createFabricator(){
     return mesh(g,key,parent,part,V(x,y,z));
   }
   function cylinder(parent,part,x,y,z,r,h,key='steel',segments=32){
-    const g=cached(['cylinder',r,h,segments].join(':'),()=>new THREE.CylinderGeometry(r,r,h,segments));
+    const g=cached(['cylinder',r,h,segments].join(':'),()=>{
+      const geometry=new THREE.CylinderGeometry(r,r,h,segments);
+      if(r>1){
+        const outline=[],radius=r/Math.cos(Math.PI/32);
+        for(const y of [-h/2,h/2])for(let i=0;i<32;i++){
+          const a=i*TAU/32;outline.push(V(radius*Math.cos(a),y,radius*Math.sin(a)));
+        }
+        geometry.userData.fitOutline=outline;
+      }
+      return geometry;
+    });
     const object=mesh(g,key,parent,part,V(x,y,z));object.rotation.x=Math.PI/2;return object;
   }
   function sphere(parent,part,x,y,z,r,key='steel'){
     return mesh(cached('sphere'+r,()=>new THREE.SphereGeometry(r,24,16)),key,parent,part,V(x,y,z));
   }
   function extrude(shape,depth,key,parent,part,position=V(),bevel=.01){
-    return mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelSegments:2,steps:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:8}),key,parent,part,position);
+    const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelSegments:2,steps:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:8});
+    const contour=shape.getPoints(8);
+    if(contour.some(p=>p.lengthSq()>9)){
+      geometry.userData.fitOutline=[];
+      for(const z of [-bevel,depth+bevel])for(const p of contour)geometry.userData.fitOutline.push(V(p.x,p.y,z));
+    }
+    return mesh(geometry,key,parent,part,position);
   }
   function ring(parent,part,x,y,z,outer,inner,h,key='steel'){
     const id=['ring',outer,inner,h].join(':');
     const geometry=cached(id,()=>{const s=new THREE.Shape();s.absarc(0,0,outer,0,TAU,false);s.holes.push(circleHole(0,0,inner));return new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:18});});
     return mesh(geometry,key,parent,part,V(x,y,z));
   }
-  function torus(parent,part,x,y,z,r,tube,key='steel'){
-    return mesh(cached(['torus',r,tube].join(':'),()=>new THREE.TorusGeometry(r,tube,6,32)),key,parent,part,V(x,y,z));
+  function torus(parent,part,x,y,z,r,tube,key='steel',segments=32){
+    const geometry=cached(['torus',r,tube,segments].join(':'),()=>{
+      const g=new THREE.TorusGeometry(r,tube,6,segments);
+      if(r>1){
+        const radius=(r+tube)/Math.cos(Math.PI/32),outline=[];
+        for(const z of [-tube,tube])for(let i=0;i<32;i++)outline.push(V(radius*Math.cos(i*TAU/32),radius*Math.sin(i*TAU/32),z));
+        g.userData.fitOutline=outline;
+      }
+      return g;
+    });
+    return mesh(geometry,key,parent,part,V(x,y,z));
+  }
+  function halfSleeve(outer,inner,height,opening,centerOnY=false){
+    return cached(['halfSleeve',outer,inner,height,opening,centerOnY].join(':'),()=>{
+      const start=opening+Math.PI/2,end=start+Math.PI;
+      const profile=new THREE.Shape();
+      profile.absarc(0,0,outer,start,end,false);
+      profile.lineTo(inner*Math.cos(end),inner*Math.sin(end));
+      profile.absarc(0,0,inner,end,start,true);
+      profile.closePath();
+      const geometry=new THREE.ExtrudeGeometry(profile,{depth:height,curveSegments:24,bevelEnabled:false});
+      if(centerOnY)geometry.translate(0,0,-height/2).rotateX(-Math.PI/2);
+      return geometry;
+    });
+  }
+  function halfTurn(radius,tube,opening){
+    return cached(['halfTurn',radius,tube,opening].join(':'),()=>
+      new THREE.TorusGeometry(radius,tube,6,16,Math.PI).rotateZ(opening+Math.PI/2));
   }
   // Repeated fasteners are instanced in their own attachment frame.
   function bolt(parent,part,x,y,z,r=.032,normal=V(0,0,1)){
@@ -122,27 +179,55 @@ export function createFabricator(){
     const av=V(...a,0),bv=V(...b,0),dir=bv.clone().sub(av).normalize();
     const length=av.distanceTo(bv),outward=V(dir.y,-dir.x,0),middle=av.clone().add(bv).multiplyScalar(.5);
     const shape=roundedPolygon([[-length/2,0],[length/2,0],[length/2,height],[-length/2,height]],.015);
-    if(openings&&length>.9){
-      const l=-length/2+.16,r=length/2-.16,mid=height/2;
-      if(length>1.35){
-        [[[l,.14],[-.08,.14],[l,mid-.06]],[[l,mid+.06],[-.08,height-.14],[l,height-.14]],
-         [[.08,.14],[r,.14],[r,mid-.06]],[[r,mid+.06],[r,height-.14],[.08,height-.14]]].forEach(v=>shape.holes.push(roundedPolygon(v,.2,true)));
-      }else{shape.holes.push(rectangleHole(0,height/2,length-.3,height-.32,.3));}
+    const cassette=openings==='cross',rowCount=Math.max(3,Math.floor(length/(cassette ? .17 : .24)));
+    const fastenerX=Array.from({length:rowCount},(_,i)=>-length/2+.085+i*(length-.17)/(rowCount-1));
+    if(cassette||(openings&&length>1.35)){
+      const w=length/2-.105,h=height/2-.13,mid=height/2;
+      const diagonal=Math.hypot(w,h)*.052,gx=diagonal/h,gy=diagonal/w;
+      const windows=[
+        [[-w+gx,h],[0,gy],[w-gx,h]], [[-w+gx,-h],[w-gx,-h],[0,-gy]],
+        [[-w,-h+gy],[-gx,0],[-w,h-gy]], [[w,-h+gy],[w,h-gy],[gx,0]]
+      ];
+      for(const points of windows)shape.holes.push(roundedPolygon(points.map(([x,y])=>[x,y+mid]),.12,true));
+    }else if(openings&&length>.9){
+      shape.holes.push(rectangleHole(0,height/2,length-.3,height-.32,.22));
     }
+    if(cassette)fastenerX.forEach((x,i)=>{
+      if(i%2===1)for(const y of [.065,height-.065])shape.holes.push(circleHole(x,y,.028));
+    });
     const object=extrude(shape,thickness,key,parent,part,V(middle.x,middle.y,floor),.008);
     object.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir,V(0,0,1),outward));
     box(object,part,0,.025,-.025,length-.01,.05,.12,key,.008);
     box(object,part,0,height-.026,-.02,length-.01,.05,.10,key,.008);
-    const n=Math.max(3,Math.floor(length/.24));
-    for(let i=0;i<n;i++)for(const y of [.065,height-.065])bolt(object,part,-length/2+.09+i*(length-.18)/(n-1),y,thickness+.011,.021);
+    fastenerX.forEach((x,i)=>{
+      if(!cassette||i%2===0)for(const y of [.065,height-.065])bolt(object,part,x,y,thickness+.011,.021);
+    });
     for(const x of [-length/2+.065,length/2-.065])for(let j=1;j<4;j++)bolt(object,part,x,height*j/4,thickness+.012,.021);
     return {object,outward,middle,rest:object.position.clone()};
   }
-  function highlight(part){
-    materialCache.forEach((m,key)=>{m.emissive.setHex(part&&key.startsWith(part+':')?0x32678a:0);m.emissiveIntensity=part?.12:0;});
-    edges.forEach(e=>e.material.opacity=e.userData.part===part?.38:.15);
+  const accentMaterials=new Map(),accented=new Map();
+  function highlight(part,memberRoots){
+    accented.forEach((original,mesh)=>{mesh.material=original;});
+    accented.clear();
+    materialCache.forEach((material,key)=>{
+      const selected=!memberRoots&&part&&key.startsWith(part+':');
+      material.emissive.setHex(selected?0x32678a:0);
+      material.emissiveIntensity=selected ? .12 : 0;
+    });
+    edges.forEach(edge=>{edge.material.opacity=edge.userData.part===part ? .38 : .15;});
+    memberRoots?.forEach(root=>root.traverse(mesh=>{
+      const original=mesh.material;
+      if(!original?.isMeshStandardMaterial)return;
+      if(!accentMaterials.has(original)){
+        const accent=original.clone();
+        accent.emissive.setHex(0x267a78);accent.emissiveIntensity=.18;
+        accentMaterials.set(original,accent);
+      }
+      accented.set(mesh,original);
+      mesh.material=accentMaterials.get(original);
+    }));
   }
-  return {mat,mesh,box,cylinder,sphere,extrude,ring,torus,bolt,flushBolts,cable,nameplate,platePanel,pickables,highlight,
-    dispose(){geometries.forEach(g=>g.dispose());materialCache.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());edges.forEach(e=>e.material.dispose());decorations.forEach(m=>m.material.dispose());}
+  return {mat,mesh,box,cylinder,sphere,extrude,ring,torus,halfSleeve,halfTurn,bolt,flushBolts,cable,nameplate,platePanel,pickables,highlight,
+    dispose(){accentMaterials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());materialCache.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());edges.forEach(e=>e.material.dispose());decorations.forEach(m=>m.material.dispose());}
   };
 }
