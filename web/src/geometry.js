@@ -74,7 +74,7 @@ export function createFabricator(){
   function mesh(geometry,key,parent,part,position=V(),outline=false){
     geometries.add(geometry);const object=new THREE.Mesh(geometry,mat(part,key));
     object.position.copy(position);object.castShadow=object.receiveShadow=true;object.userData.part=part;parent.add(object);pickables.push(object);
-    if(outline){const e=new THREE.EdgesGeometry(geometry,35);geometries.add(e);const edge=new THREE.LineSegments(e,new THREE.LineBasicMaterial({color:0x596774,transparent:true,opacity:.15}));edge.userData.part=part;object.add(edge);edges.push(edge);}return object;
+    if(outline){const e=new THREE.EdgesGeometry(geometry,35);geometries.add(e);const edge=new THREE.LineSegments(e,new THREE.LineBasicMaterial({color:0x6c6f85,transparent:true,opacity:.18}));edge.userData.part=part;object.add(edge);edges.push(edge);}return object;
   }
   function box(parent,part,x,y,z,w,d,h,key='aluminum',radius=.015){
     radius=Math.min(radius,w/4,d/4,h/4);
@@ -168,8 +168,8 @@ export function createFabricator(){
   }
   function nameplate(parent,part,text,w,h,position,rotation=null){
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#d8dfe0';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#80909a';ctx.lineWidth=5;ctx.strokeRect(8,8,496,112);
-    ctx.font='bold 43px monospace';ctx.fillStyle='#394b58';ctx.textAlign='center';ctx.fillText(text,256,79);
+    ctx.fillStyle='#e6e9ef';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#9ca0b0';ctx.lineWidth=5;ctx.strokeRect(8,8,496,112);
+    ctx.font='bold 43px monospace';ctx.fillStyle='#4c4f69';ctx.textAlign='center';ctx.fillText(text,256,79);
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;textures.add(texture);
     const material=new THREE.MeshBasicMaterial({map:texture,polygonOffset:true,polygonOffsetFactor:-1});
     const geometry=new THREE.PlaneGeometry(w,h);geometries.add(geometry);
@@ -211,16 +211,16 @@ export function createFabricator(){
     accented.clear();
     materialCache.forEach((material,key)=>{
       const selected=!memberRoots&&part&&key.startsWith(part+':');
-      material.emissive.setHex(selected?0x32678a:0);
-      material.emissiveIntensity=selected ? .12 : 0;
+      material.emissive.setHex(selected?0x5c73f0:0);
+      material.emissiveIntensity=selected ? .10 : 0;
     });
-    edges.forEach(edge=>{edge.material.opacity=edge.userData.part===part ? .38 : .15;});
+    edges.forEach(edge=>{edge.material.opacity=edge.userData.part===part ? .40 : .18;});
     memberRoots?.forEach(root=>root.traverse(mesh=>{
       const original=mesh.material;
       if(!original?.isMeshStandardMaterial)return;
       if(!accentMaterials.has(original)){
         const accent=original.clone();
-        accent.emissive.setHex(0x267a78);accent.emissiveIntensity=.18;
+        accent.emissive.setHex(0x6379f4);accent.emissiveIntensity=.13;
         accentMaterials.set(original,accent);
       }
       accented.set(mesh,original);

@@ -167,7 +167,7 @@ export function buildPlatform(){
     for(const u of [-.11,.11])for(const v of [-.14,.14])f.bolt(mover,'horizontal',.6+u,v,-h+.05,.026);
     f.bolt(mover,'horizontal',.68,0,0,.033,V(1,0,0));
     tag('H'+(i+1),mover,[.46,0,.034],'horizontal');
-    arrow(fixed,[0,0,.36],[1,0,0],0x326f9e,.95,{kind:'force',part:'horizontal',text:'H'+(i+1)+' +'});
+    arrow(fixed,[0,0,.36],[1,0,0],0x1e66f5,.95,{kind:'force',part:'horizontal',text:'H'+(i+1)+' +'});
     hBodies.push({stator});
   });
 
@@ -213,7 +213,7 @@ export function buildPlatform(){
     f.box(moving,'vertical',0,0,floorZ-.009,.30,.29,.06,'light',.015);
     for(const dx of [-.10,.10])for(const dy of [-.10,.10])f.bolt(moving,'vertical',dx,dy,floorZ+.025,.022);
     tag(id,fixed,[.20*Math.cos(opening),.20*Math.sin(opening),.071],'vertical');
-    arrow(fixed,[.32,0,.08],[0,0,1],0xba723c,.95,{kind:'force',part:'vertical',text:id+' +'});
+    arrow(fixed,[.32,0,.08],[0,0,1],0xfe640b,.95,{kind:'force',part:'vertical',text:id+' +'});
   });
 
   const sensorGroup=group('sensors',rigid);
@@ -223,15 +223,15 @@ export function buildPlatform(){
     buildSensor(f,sensor,id,Math.atan2(y,x)+.30);
     const mass=new THREE.Group();mass.name=id+'-Mass';mass.position.z=sensorMassHeight;sensor.add(mass);
     tag(id,sensor,[0,0,.86],'sensors');
-    arrow(mass,[0,0,0],[1,0,0],0xca5b52,.72,{kind:'sensor',part:'sensors',text:id+'·X'});
-    arrow(mass,[0,0,0],[0,1,0],0x2b946e,.72,{kind:'sensor',part:'sensors',text:id+'·Y'});
-    arrow(mass,[0,0,0],[0,0,1],0x377fcc,.72,{kind:'sensor',part:'sensors',text:id+'·Z'});
+    arrow(mass,[0,0,0],[1,0,0],0xd20f39,.72,{kind:'sensor',part:'sensors',text:id+'·X'});
+    arrow(mass,[0,0,0],[0,1,0],0x40a02b,.72,{kind:'sensor',part:'sensors',text:id+'·Y'});
+    arrow(mass,[0,0,0],[0,0,1],0x1e66f5,.72,{kind:'sensor',part:'sensors',text:id+'·Z'});
   });
   const pivot=V(0,0,pivotHeight),rotatedPivot=V();
   const coordinate=new THREE.Group();coordinate.name='Platform-Datum';coordinate.position.copy(pivot);rigid.add(coordinate);
-  arrow(coordinate,[0,0,0],[1,0,0],0xca5b52,1.45,{kind:'global',part:null,text:'X'});
-  arrow(coordinate,[0,0,0],[0,1,0],0x2b946e,1.45,{kind:'global',part:null,text:'Y'});
-  arrow(coordinate,[0,0,0],[0,0,1],0x377fcc,1.45,{kind:'global',part:null,text:'Z'});
+  arrow(coordinate,[0,0,0],[1,0,0],0xd20f39,1.45,{kind:'global',part:null,text:'X'});
+  arrow(coordinate,[0,0,0],[0,1,0],0x40a02b,1.45,{kind:'global',part:null,text:'Y'});
+  arrow(coordinate,[0,0,0],[0,0,1],0x1e66f5,1.45,{kind:'global',part:null,text:'Z'});
   f.flushBolts();
   // Check the actual assembled stator meshes, not only their nominal centers.
   // This catches regressions that place H hardware in the L1/L2 gap.
